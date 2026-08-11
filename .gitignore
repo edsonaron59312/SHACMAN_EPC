@@ -15,7 +15,7 @@ cookies_*.json
 
 # Archivos pesados y multimedia
 capturas_shacman/
-salida_shacman/checkpoints/
+# salida_shacman/checkpoints/
 salida_shacman/diagramas_svg/
 salida_shacman/imagenes_2d/
 salida_shacman/modelos_3d/
