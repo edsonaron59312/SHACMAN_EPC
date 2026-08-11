@@ -1,0 +1,1143 @@
+{% extends "base.html" %}
+
+{% block head %}
+<style>
+  :root{
+    --bg: #17181a; --panel: #1f2123; --panel-2: #24262a; --border: #34373a;
+    --text: #e7e4de; --muted: #8b8d90; --amber: #e8a33d; --amber-dim: #6b5326;
+    --green: #5b9c6d; --red: #c9564a; --orange: #cf9a3e;
+    --mono: ui-monospace, "SFMono-Regular", "Consolas", "Cascadia Mono", monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, sans-serif;
+    --splitter-color: #2a2d30; --splitter-hover: #e8a33d;
+  }
+  *{ box-sizing: border-box; }
+  html,body{ height:100%; margin:0; }
+  body{
+    background: var(--bg); color: var(--text); font-family: var(--sans);
+    display:flex; flex-direction:column; overflow:hidden;
+  }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: var(--panel-2); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--amber); }
+
+  .layout{ flex:1; display:flex; min-height:0; width:100%; position:relative; }
+
+  .col{ display:flex; flex-direction:column; min-height:0; overflow:hidden; border-right: 1px solid var(--border); flex-shrink:0; height: 100%; }
+  .col:last-child{ border-right:none; }
+  #col-vins, #splitter1 { display: none !important; }
+  #col-central { width: auto; flex: 2; min-width: 300px; }
+  .col-detalle{ flex:1; min-width:200px; }
+
+  .col-header{ padding: 10px 14px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--muted); border-bottom: 1px solid var(--border); flex-shrink:0; }
+  .col-body{ overflow-y:auto; flex: 1; padding: 6px; min-height: 0; }
+
+  .splitter{ width:4px; background: var(--splitter-color); cursor:col-resize; flex-shrink:0; transition: background 0.15s; position:relative; z-index:10; }
+  .splitter:hover, .splitter.dragging{ background: var(--splitter-hover); }
+  .splitter::after{ content:""; position:absolute; top:0; left:-6px; right:-6px; bottom:0; }
+
+  .buscador-wrap{ padding: 10px 14px; border-bottom: 1px solid var(--border); flex-shrink:0; position:relative; }
+  input[type=text]{
+    width:100%; background: var(--panel-2); border: 1px solid var(--border); color: var(--text);
+    padding: 8px 10px; padding-right: 35px; border-radius: 3px; font-family: var(--sans);
+    font-size: 13px; outline: none;
+  }
+  input[type=text]:focus{ border-color: var(--amber); }
+  input[type=text]::placeholder{ color: var(--muted); }
+  
+  .btn-limpiar-busqueda {
+    position: absolute; right: 24px; top: 18px; background: none; border: none;
+    color: var(--muted); font-size: 18px; cursor: pointer; display: none;
+  }
+  .btn-limpiar-busqueda:hover { color: var(--text); }
+  .btn-limpiar-busqueda.visible { display: block; }
+
+  /* --- NUEVO: ESTILO PARA EL HISTORIAL DE VINS --- */
+  #recent-vins-wrap {
+      margin-top: 10px;
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+      display: none;
+      overflow-x: auto;
+      white-space: nowrap;
+  }
+  #recent-vins-wrap.visible { display: block; }
+  .recent-vin-item {
+      display: inline-block;
+      padding: 4px 10px;
+      margin-right: 6px;
+      background: var(--panel-2);
+      border-radius: 12px;
+      font-size: 11px;
+      font-family: var(--mono);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: 0.2s;
+  }
+  .recent-vin-item:hover {
+      background: var(--amber-dim);
+      border-color: var(--amber);
+      color: var(--text);
+  }
+
+  .filtros{ display:flex; gap:14px; margin-top:8px; }
+  .filtro-check{ display:flex; align-items:center; gap:5px; font-size:11.5px; color: var(--muted); cursor:pointer; user-select:none; }
+  .filtro-check input{ accent-color: var(--amber); cursor:pointer; }
+  .filtro-check:hover{ color: var(--text); }
+
+  .modos{ display:flex; border-bottom: 1px solid var(--border); flex-shrink:0; align-items: center; }
+  .modo-btn{
+    flex:1; background: transparent; border: none; color: var(--muted); padding: 8px 0;
+    font-size: 12px; font-weight:600; cursor:pointer;
+    border-bottom: 2px solid transparent; transition: 0.15s; font-family: var(--sans);
+    text-transform: uppercase; letter-spacing:0.05em;
+  }
+  .modo-btn:hover{ color: var(--text); }
+  .modo-btn.activo{ color: var(--amber); border-bottom-color: var(--amber); }
+
+  /* --- NUEVO: BOTONES DE EXPANDIR / COLAPSAR --- */
+  .acciones-arbol { display: flex; gap: 2px; padding-right: 10px; }
+  .accion-btn {
+      background: transparent; border: 1px solid var(--border);
+      color: var(--muted); width: 24px; height: 24px; border-radius: 4px;
+      cursor: pointer; font-weight: bold; font-size: 14px; transition: 0.2s;
+  }
+  .accion-btn:hover { background: var(--panel-2); border-color: var(--amber); color: var(--amber); }
+
+  .breadcrumb-wrap{
+    padding: 6px 14px; border-bottom: 1px solid var(--border); flex-shrink:0;
+    min-height: 36px; display:flex; align-items:center; gap:4px; flex-wrap:wrap;
+    background: var(--panel);
+  }
+  .breadcrumb-chip{
+    display:inline-flex; align-items:center; gap:4px; background: var(--panel-2);
+    padding: 2px 8px 2px 6px; border-radius: 12px; font-size: 11px; color: var(--muted);
+    border:1px solid var(--border); white-space:nowrap;
+  }
+  .breadcrumb-chip .tipo{ color: var(--amber); font-weight:600; font-size:9px; text-transform:uppercase; letter-spacing:0.06em; }
+  .breadcrumb-chip .nombre{ color: var(--text); }
+  .breadcrumb-sep{ color: var(--border); font-size:12px; }
+  .breadcrumb-vacio{ color: var(--muted); font-size:12px; font-style:italic; }
+
+  .vin-item, .search-item { padding: 7px 10px; border-radius: 3px; cursor:pointer; font-family: var(--mono); font-size: 12.5px; color: var(--text); }
+  .search-item-vin {
+    background: var(--panel-2); border-left: 3px solid var(--amber); margin-bottom: 4px;
+    padding: 7px 10px; border-radius: 3px; cursor:pointer; font-family: var(--mono);
+    font-size: 13px; display: flex; justify-content: space-between; align-items: center;
+  }
+  .search-item-vin:hover { background: var(--amber-dim); color: var(--amber); }
+  .search-item-vin .vin-codigo { font-weight: bold; color: var(--amber); }
+  .search-item-vin .vin-tag { font-family: var(--sans); font-size: 10px; color: var(--muted); background: var(--border); padding: 2px 6px; border-radius: 10px; text-transform: uppercase; }
+
+  .vin-item{ display:flex; justify-content:space-between; gap:8px; }
+  .vin-item:hover, .search-item:hover{ background: var(--panel-2); }
+  .vin-item.activo{ background: var(--amber-dim); color: var(--amber); }
+
+  .search-item-top{ display:flex; justify-content:space-between; gap:8px; }
+  .search-item-rama{ font-family: var(--sans); font-size: 10.5px; color: var(--muted); margin-top: 2px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+  .tree-node{ margin-left: 0; }
+  .tree-row{
+    display:flex; align-items:center; gap:6px; padding: 4px 6px; border-radius: 3px;
+    cursor:pointer; font-size: 13px; white-space: nowrap;
+  }
+  .tree-row:hover{ background: var(--panel-2); }
+  .tree-row.seleccionado{ background: var(--amber-dim); }
+  .tree-row.resaltado{ animation: parpadeo 1.4s ease-out 2; }
+  @keyframes parpadeo{ 0%{ background: var(--amber-dim); } 50%{ background: transparent; } 100%{ background: transparent; } }
+  .tree-caret{ width:14px; color: var(--muted); font-size:10px; flex-shrink:0; display:inline-block; text-align:center; }
+  .tree-nombre{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; flex:1; min-width:0; }
+  .tree-tipo{ font-size:9px; text-transform:uppercase; color: var(--amber); background: var(--amber-dim); padding:0 5px; border-radius:8px; font-weight:600; letter-spacing:0.04em; flex-shrink:0; }
+  .tree-codigo{ color: var(--muted); font-family: var(--mono); font-size:11px; flex-shrink:0; }
+  .tree-children{ margin-left: 16px; display:none; border-left: 1px solid var(--border); padding-left: 4px; }
+  .tree-children.abierto{ display:block; }
+  .badge-mini{ width:6px; height:6px; border-radius:50%; flex-shrink:0; display:inline-block; }
+  .badge-mini.img{ background: var(--green); }
+  .badge-mini.model{ background: var(--amber); }
+
+  .placa{ margin: 14px; background: var(--panel); border: 1px solid var(--border); border-radius: 6px; padding: 20px; position: relative; }
+  .placa::before, .placa::after, .placa .remache-tr, .placa .remache-bl{ content:""; position:absolute; width:6px; height:6px; border-radius:50%; background: var(--border); box-shadow: inset 0 0 0 1px #000a; }
+  .placa::before{ top:8px; left:8px; }
+  .placa::after{ bottom:8px; right:8px; }
+  .placa .remache-tr{ top:8px; right:8px; }
+  .placa .remache-bl{ bottom:8px; left:8px; }
+
+  .placa-codigo{ font-family: var(--mono); font-size: 22px; letter-spacing: 0.02em; color: var(--amber); }
+  .placa-nombre{ font-size: 16px; margin-top: 4px; color: var(--text); }
+  .placa-linea{ height:1px; background: var(--border); margin: 14px 0; }
+  .campos{ display:grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; font-size: 13px; }
+  .campo-label{ text-transform: uppercase; font-size: 10px; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 2px; }
+  .estado-pill{ display:inline-block; padding: 2px 8px; border-radius: 10px; font-size: 11px; font-weight:600; }
+  .estado-efectivo{ background: #2a3d30; color: var(--green); }
+  .estado-invalido{ background: #3d2a28; color: var(--red); }
+  .estado-pendiente{ background: #3d3324; color: var(--orange); }
+  .estado-desconocido{ background: var(--panel-2); color: var(--muted); }
+
+  .comun-tag{ display:inline-block; background: var(--panel-2); border: 1px solid var(--border); color: var(--muted); font-size: 11px; padding: 2px 8px; border-radius: 10px; margin: 2px 4px 0 0; }
+
+  .galeria-container{ margin-top: 16px; background: #0d0e0f; border: 1px solid var(--border); border-radius: 4px; padding: 12px; display:flex; flex-direction:column; align-items:center; gap:12px; }
+  .galeria-principal{ width:100%; min-height: 200px; display:flex; align-items:center; justify-content:center; background: #0a0b0c; border-radius: 4px; position:relative; cursor: pointer; }
+  .galeria-principal:hover::after { content: "🔍"; position: absolute; right: 15px; top: 15px; font-size: 24px; color: rgba(255, 255, 255, 0.7); background: rgba(0,0,0,0.6); padding: 5px 10px; border-radius: 20px; pointer-events: none; }
+  .galeria-principal img{ max-width:100%; max-height: 400px; object-fit:contain; }
+  .galeria-nav{ display:flex; align-items:center; gap:8px; width:100%; overflow-x:auto; padding:4px 0; }
+  .galeria-nav .miniatura{ flex-shrink:0; width:60px; height:60px; border:2px solid var(--border); border-radius:4px; cursor:pointer; overflow:hidden; display:flex; align-items:center; justify-content:center; transition:border-color 0.15s; background:#0a0b0c; }
+  .galeria-nav .miniatura:hover{ border-color: var(--amber); }
+  .galeria-nav .miniatura.activa{ border-color: var(--amber); box-shadow: 0 0 8px rgba(232, 163, 61, 0.3); }
+  .galeria-nav .miniatura img{ max-width:100%; max-height:100%; object-fit:contain; }
+  .galeria-flechas{ display:flex; gap:4px; flex-shrink:0; }
+  .galeria-flechas button{ background: var(--panel-2); border:1px solid var(--border); color: var(--text); padding:4px 10px; border-radius:3px; cursor:pointer; font-size:16px; transition:0.15s; }
+  .galeria-flechas button:hover{ background: var(--amber-dim); border-color: var(--amber); }
+  .galeria-contador{ color: var(--muted); font-size:12px; flex-shrink:0; padding:0 4px; }
+
+  #lightbox-modal { display: none; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.92); z-index: 9999; align-items: center; justify-content: center; flex-direction: column; backdrop-filter: blur(4px); }
+  #lightbox-modal.activo { display: flex; }
+  #lightbox-close { position: absolute; top: 20px; right: 30px; color: white; font-size: 40px; cursor: pointer; transition: 0.2s; }
+  #lightbox-close:hover { color: var(--amber); transform: scale(1.1); }
+  #lightbox-img { max-width: 90vw; max-height: 80vh; object-fit: contain; border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 0 40px rgba(0,0,0,0.8); }
+  #lightbox-controls { display: flex; gap: 30px; margin-top: 20px; }
+  #lightbox-controls button { background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2); color: white; padding: 10px 25px; border-radius: 40px; font-size: 18px; cursor: pointer; transition: 0.2s; }
+  #lightbox-controls button:hover { background: var(--amber); border-color: var(--amber); color: black; }
+
+  .modelo3d-aviso{ margin-top: 16px; border: 1px dashed var(--border); border-radius: 4px; padding: 12px 14px; font-size: 12.5px; color: var(--muted); }
+  .modelo3d-aviso a{ color: var(--amber); text-decoration:none; font-weight:600; }
+  .modelo3d-aviso a:hover{ text-decoration:underline; }
+
+  .apariciones-wrap{ margin-top: 16px; }
+  .apariciones-titulo{ font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 8px; }
+  .aparicion-item{ display:flex; flex-direction:column; gap:1px; padding: 7px 10px; border-radius: 3px; cursor:pointer; background: var(--panel-2); border: 1px solid var(--border); margin-bottom: 5px; }
+  .aparicion-item:hover{ border-color: var(--amber); }
+  .aparicion-vin{ font-family: var(--mono); font-size: 12px; color: var(--amber); }
+  .aparicion-rama{ font-size: 11px; color: var(--muted); }
+  .aparicion-mas{ font-size: 11px; color: var(--muted); padding: 4px 10px; }
+
+  .vacio{ color: var(--muted); padding: 40px 20px; text-align:center; font-size: 13px; }
+
+  .tabla-vin{ width:100%; border-collapse:collapse; font-size:12.5px; }
+  .tabla-vin th{ text-align:left; padding: 6px 8px; background: var(--panel-2); color: var(--muted); font-weight:600; text-transform:uppercase; font-size:10px; letter-spacing:0.06em; border-bottom:1px solid var(--border); position:sticky; top:0; z-index:2; background: var(--panel); }
+  .tabla-vin td{ padding: 5px 8px; border-bottom:1px solid var(--border); cursor:pointer; transition:0.1s; }
+  .tabla-vin tr:hover td{ background: var(--panel-2); }
+  .tabla-vin .rama-cell{ color: var(--muted); font-size:11px; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .tabla-vin .codigo-cell{ font-family: var(--mono); color: var(--amber); white-space:nowrap; }
+  .tabla-vin .nombre-cell{ color: var(--text); }
+  .tabla-vin .badge-mini{ margin-right:4px; }
+  .tabla-vin .fila-resaltada{ background: var(--amber-dim) !important; }
+
+  @media (max-width: 900px){
+    .layout{ flex-direction:column; }
+    .col{ width:100% !important; min-width:0 !important; border-right:none; border-bottom:1px solid var(--border); max-height:33vh; }
+    .splitter{ display:none; }
+    .col-detalle{ flex:1; max-height:50vh; }
+    .galeria-principal img{ max-height:250px; }
+    .galeria-nav .miniatura{ width:50px; height:50px; }
+  }
+
+  /* --- BOTONES FLOTANTES PARA SUBIR Y BAJAR --- */
+  #scroll-buttons {
+    position: fixed; bottom: 20px; right: 20px; display: flex; flex-direction: column; gap: 5px; z-index: 9998;
+  }
+  #scroll-buttons button {
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    width: 40px; height: 40px; border-radius: 50%; font-size: 18px; font-weight: bold;
+    cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+  }
+  #scroll-buttons button:hover {
+    background: var(--amber); border-color: var(--amber); color: var(--bg); transform: scale(1.05);
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="layout" id="layout">
+  <div class="col col-vins" id="col-vins">
+    <div class="col-header">VINs cargados</div>
+    <div class="col-body" id="lista-vins"></div>
+  </div>
+  <div class="splitter" id="splitter1"></div>
+
+  <div class="col col-central" id="col-central">
+    <div class="buscador-wrap">
+      <input type="text" id="buscador" placeholder="Buscar pieza, código o VIN (ej: LZGCL...)">
+      <button class="btn-limpiar-busqueda" id="btn-limpiar-busqueda" title="Limpiar búsqueda y deseleccionar VIN">×</button>
+      <div class="filtros">
+        <label class="filtro-check"><input type="checkbox" id="filtro-imagen"> Solo con foto</label>
+        <label class="filtro-check"><input type="checkbox" id="filtro-3d"> Solo con 3D</label>
+      </div>
+      <!-- NUEVO: Historial de VINs recientes -->
+      <div id="recent-vins-wrap"></div>
+    </div>
+
+    <div class="modos">
+      <button class="modo-btn activo" data-modo="arbol">🌳 Árbol</button>
+      <button class="modo-btn" data-modo="lista">📋 Lista por VIN</button>
+      <!-- NUEVO: Botones de Expandir / Colapsar -->
+      <div class="acciones-arbol">
+          <button class="accion-btn" onclick="expandirTodo()" title="Expandir todo">+</button>
+          <button class="accion-btn" onclick="colapsarTodo()" title="Colapsar todo">-</button>
+      </div>
+    </div>
+
+    <div class="breadcrumb-wrap" id="breadcrumb-wrap">
+      <span class="breadcrumb-vacio">Selecciona una pieza para ver la ruta</span>
+    </div>
+
+    <div class="col-body" id="contenido-modo">
+      <div class="vacio">Elegí un VIN de la izquierda, o buscá un código.</div>
+    </div>
+  </div>
+  <div class="splitter" id="splitter2"></div>
+
+  <div class="col col-detalle" id="col-detalle">
+    <div class="col-header">Detalle de pieza</div>
+    <div class="col-body" id="panel-detalle">
+      <div class="vacio">Seleccioná una pieza para ver su ficha.</div>
+    </div>
+  </div>
+</div>
+
+<!-- BOTONES FLOTANTES DE SCROLL -->
+<div id="scroll-buttons">
+  <button id="scroll-top" title="Ir al inicio">▲</button>
+  <button id="scroll-bottom" title="Ir al final">▼</button>
+</div>
+
+<div id="lightbox-modal">
+  <span id="lightbox-close">&times;</span>
+  <img id="lightbox-img" src="" alt="Zoom">
+  <div id="lightbox-controls">
+    <button id="lightbox-prev">◀ Anterior</button>
+    <button id="lightbox-next">Siguiente ▶</button>
+  </div>
+</div>
+
+<script>
+(function() {
+  const layout = document.getElementById('layout');
+  const colVins = document.getElementById('col-vins');
+  const colCentral = document.getElementById('col-central');
+  const colDetalle = document.getElementById('col-detalle');
+  const splitter1 = document.getElementById('splitter1');
+  const splitter2 = document.getElementById('splitter2');
+
+  let dragging = null;
+  let startX = 0;
+  let startWidth1 = 0;
+  let startWidth2 = 0;
+  let startWidthCentral = 0;
+
+  function onMouseDown(e, id) {
+    dragging = id;
+    startX = e.clientX;
+    startWidth1 = colVins.offsetWidth;
+    startWidthCentral = colCentral.offsetWidth;
+    startWidth2 = colDetalle.offsetWidth;
+    document.body.style.cursor = 'col-resize';
+    document.body.style.userSelect = 'none';
+    document.getElementById(dragging).classList.add('dragging');
+    e.preventDefault();
+  }
+
+  splitter1.addEventListener('mousedown', (e) => onMouseDown(e, 'splitter1'));
+  splitter2.addEventListener('mousedown', (e) => onMouseDown(e, 'splitter2'));
+
+  document.addEventListener('mousemove', (e) => {
+    if (!dragging) return;
+    const delta = e.clientX - startX;
+    if (dragging === 'splitter1') {
+      let newVins = Math.max(120, startWidth1 + delta);
+      let newCentral = Math.max(200, startWidthCentral - delta);
+      const total = startWidth1 + startWidthCentral + startWidth2;
+      if (newVins + newCentral + startWidth2 > total) {
+        newVins = total - startWidth2 - 200;
+        if (newVins < 120) newVins = 120;
+        newCentral = total - newVins - startWidth2;
+      }
+      colVins.style.width = newVins + 'px';
+      colCentral.style.width = newCentral + 'px';
+    } else if (dragging === 'splitter2') {
+      let newCentral = Math.max(200, startWidthCentral + delta);
+      let newDetalle = Math.max(200, startWidth2 - delta);
+      const total = startWidth1 + startWidthCentral + startWidth2;
+      if (newCentral + newDetalle + startWidth1 > total) {
+        newCentral = total - startWidth1 - 200;
+        if (newCentral < 200) newCentral = 200;
+        newDetalle = total - newCentral - startWidth1;
+      }
+      colCentral.style.width = newCentral + 'px';
+      colDetalle.style.width = newDetalle + 'px';
+    }
+  });
+
+  document.addEventListener('mouseup', () => {
+    if (dragging) {
+      document.getElementById(dragging).classList.remove('dragging');
+      dragging = null;
+      document.body.style.cursor = '';
+      document.body.style.userSelect = '';
+    }
+  });
+})();
+
+const $ = (sel, el=document) => el.querySelector(sel);
+const $$ = (sel, el=document) => [...el.querySelectorAll(sel)];
+
+let vinActivo = null;
+let arbolActual = null;
+let modoActual = 'arbol';
+let nodoSeleccionado = null;
+let rutaSeleccionada = [];
+
+// --- NUEVO: Lógica para cargar y guardar los VINs recientes ---
+function guardarVinReciente(vin) {
+    let recientes = JSON.parse(localStorage.getItem('shacman_recent_vins') || '[]');
+    recientes = recientes.filter(v => v !== vin);
+    recientes.unshift(vin);
+    if (recientes.length > 5) recientes.pop();
+    localStorage.setItem('shacman_recent_vins', JSON.stringify(recientes));
+    renderizarVinsRecientes();
+}
+
+function renderizarVinsRecientes() {
+    const contenedor = document.getElementById('recent-vins-wrap');
+    const recientes = JSON.parse(localStorage.getItem('shacman_recent_vins') || '[]');
+    contenedor.innerHTML = '';
+    if (recientes.length > 0) {
+        contenedor.classList.add('visible');
+        recientes.forEach(vin => {
+            const el = document.createElement('span');
+            el.className = 'recent-vin-item';
+            el.textContent = vin;
+            el.onclick = () => {
+                const vinDiv = $(`.vin-item[data-vin="${CSS.escape(vin)}"]`);
+                // Si vinDiv es null (porque la columna izquierda está oculta), lo pasamos como null y el sistema lo ignorará
+                if(vinDiv) {
+                    seleccionarVin(vin, vinDiv);
+                } else {
+                    seleccionarVin(vin, null);
+                }
+            };
+            contenedor.appendChild(el);
+        });
+    } else {
+        contenedor.classList.remove('visible');
+    }
+}
+
+// --- NUEVO: Expandir y Colapsar todo ---
+function expandirTodo() {
+    document.querySelectorAll('.tree-children').forEach(el => el.classList.add('abierto'));
+    document.querySelectorAll('.tree-row .tree-caret').forEach(caret => {
+        if(caret.parentElement.nextElementSibling && caret.parentElement.nextElementSibling.classList.contains('tree-children')) {
+            caret.textContent = '▾';
+        }
+    });
+}
+
+function colapsarTodo() {
+    document.querySelectorAll('.tree-children').forEach(el => el.classList.remove('abierto'));
+    document.querySelectorAll('.tree-row .tree-caret').forEach(caret => {
+        if(caret.parentElement.nextElementSibling && caret.parentElement.nextElementSibling.classList.contains('tree-children')) {
+            caret.textContent = '▸';
+        }
+    });
+}
+
+async function cargarVins(){
+  const vins = await (await fetch('/api/vins')).json();
+  const cont = $('#lista-vins');
+  cont.innerHTML = '';
+  if(vins.length === 0){
+    cont.innerHTML = '<div class="vacio">No se encontraron checkpoints en data/shacman/checkpoints.</div>';
+    return;
+  }
+  vins.forEach(vin => {
+    const div = document.createElement('div');
+    div.className = 'vin-item';
+    div.dataset.vin = vin;
+    div.textContent = vin;
+    div.onclick = () => seleccionarVin(vin, div);
+    cont.appendChild(div);
+  });
+}
+
+async function seleccionarVin(vin, el){
+  vinActivo = vin;
+  $$('.vin-item').forEach(e => e.classList.remove('activo'));
+  if(el) el.classList.add('activo');
+
+  const arbol = await (await fetch(`/api/tree/${encodeURIComponent(vin)}`)).json();
+  arbolActual = arbol;
+  nodoSeleccionado = null;
+  rutaSeleccionada = [];
+  actualizarBreadcrumb([]);
+  renderizarModoActual();
+  
+  // --- NUEVO: Guardar VIN en el historial al seleccionarlo ---
+  guardarVinReciente(vin);
+}
+
+function limpiarBusqueda() {
+  const input = $('#buscador');
+  input.value = '';
+  document.getElementById('btn-limpiar-busqueda').classList.remove('visible');
+  vinActivo = null;
+  arbolActual = null;
+  nodoSeleccionado = null;
+  rutaSeleccionada = [];
+  $$('.vin-item').forEach(e => e.classList.remove('activo'));
+  $('#panel-detalle').innerHTML = '<div class="vacio">Seleccioná una pieza para ver su ficha.</div>';
+  actualizarBreadcrumb([]);
+  renderizarModoActual();
+}
+
+function renderNodo(nodo, profundidad, rutaAncestros = []){
+  const wrap = document.createElement('div');
+  wrap.className = 'tree-node';
+
+  const row = document.createElement('div');
+  row.className = 'tree-row';
+  if(nodo.codigo) row.dataset.codigo = nodo.codigo;
+
+  const tieneHijos = nodo.children && nodo.children.length > 0;
+  const caret = document.createElement('span');
+  caret.className = 'tree-caret';
+  caret.textContent = tieneHijos ? '▸' : '·';
+  row.appendChild(caret);
+
+  if(nodo.tiene_imagen){
+    const b = document.createElement('span'); b.className = 'badge-mini img'; b.title = 'Tiene foto 2D';
+    row.appendChild(b);
+  }
+  if(nodo.tiene_modelo_3d){
+    const b = document.createElement('span'); b.className = 'badge-mini model'; b.title = 'Tiene modelo 3D';
+    row.appendChild(b);
+  }
+
+  let tipo = 'Pieza';
+  if(tieneHijos){
+    if(profundidad === 0) tipo = 'Grupo';
+    else if(profundidad === 1) tipo = 'Subgrupo';
+    else tipo = 'Sub-subgrupo';
+  }
+  const tipoSpan = document.createElement('span');
+  tipoSpan.className = 'tree-tipo';
+  tipoSpan.textContent = tipo;
+  row.appendChild(tipoSpan);
+
+  const nombre = document.createElement('span');
+  nombre.className = 'tree-nombre';
+  nombre.textContent = nodo.nombre || '(sin nombre)';
+  nombre.title = nodo.nombre || '';
+  row.appendChild(nombre);
+
+  if(nodo.codigo){
+    const cod = document.createElement('span');
+    cod.className = 'tree-codigo';
+    cod.textContent = nodo.codigo;
+    row.appendChild(cod);
+  }
+
+  const childrenWrap = document.createElement('div');
+  childrenWrap.className = 'tree-children';
+
+  const rutaNodo = [...rutaAncestros, nodo];
+
+  row.onclick = (e) => {
+    e.stopPropagation();
+    if(tieneHijos){
+      childrenWrap.classList.toggle('abierto');
+      caret.textContent = childrenWrap.classList.contains('abierto') ? '▾' : '▸';
+    }
+    $$('.tree-row.seleccionado').forEach(r => r.classList.remove('seleccionado'));
+    row.classList.add('seleccionado');
+    nodoSeleccionado = nodo;
+    rutaSeleccionada = rutaNodo;
+    actualizarBreadcrumb(rutaNodo);
+    if(nodo.codigo) mostrarDetalle(nodo.codigo);
+  };
+
+  wrap.appendChild(row);
+
+  if(tieneHijos){
+    nodo.children.forEach(hijo => childrenWrap.appendChild(renderNodo(hijo, profundidad+1, rutaNodo)));
+    wrap.appendChild(childrenWrap);
+  }
+
+  return wrap;
+}
+
+function renderizarArbol(){
+  const cont = $('#contenido-modo');
+  cont.innerHTML = '';
+  if(!arbolActual || !vinActivo){
+    cont.innerHTML = '<div class="vacio">Elegí un VIN de la izquierda, o buscá un código.</div>';
+    return;
+  }
+  arbolActual.forEach(nodo => cont.appendChild(renderNodo(nodo, 0)));
+}
+
+function actualizarBreadcrumb(ruta){
+  const wrap = $('#breadcrumb-wrap');
+  wrap.innerHTML = '';
+  if(!ruta || ruta.length === 0){
+    wrap.innerHTML = '<span class="breadcrumb-vacio">Selecciona una pieza para ver la ruta</span>';
+    return;
+  }
+  ruta.forEach((nodo, i) => {
+    if(i > 0){
+      const sep = document.createElement('span');
+      sep.className = 'breadcrumb-sep';
+      sep.textContent = '›';
+      wrap.appendChild(sep);
+    }
+    const chip = document.createElement('span');
+    chip.className = 'breadcrumb-chip';
+    const tipo = document.createElement('span');
+    tipo.className = 'tipo';
+    let t = 'Pieza';
+    const tieneHijos = nodo.children && nodo.children.length > 0;
+    if(tieneHijos){
+      if(i === 0) t = 'Grupo';
+      else if(i === 1) t = 'Subgrupo';
+      else t = 'Sub-subgrupo';
+    }
+    tipo.textContent = t;
+    chip.appendChild(tipo);
+    const nombre = document.createElement('span');
+    nombre.className = 'nombre';
+    nombre.textContent = ' ' + (nodo.nombre || '(sin nombre)');
+    chip.appendChild(nombre);
+    wrap.appendChild(chip);
+  });
+}
+
+function cambiarModo(modo){
+  modoActual = modo;
+  $$('.modo-btn').forEach(b => b.classList.toggle('activo', b.dataset.modo === modo));
+  renderizarModoActual();
+}
+
+function renderizarModoActual(){
+  if(modoActual === 'arbol'){
+    renderizarArbol();
+  } else {
+    renderizarListaVin();
+  }
+}
+
+function aplanarArbol(nodos, ruta = []){
+  let resultados = [];
+  for(const nodo of nodos){
+    const rutaActual = [...ruta, nodo.nombre || '(sin nombre)'];
+    if(!nodo.children || nodo.children.length === 0){
+      resultados.push({
+        codigo: nodo.codigo || '',
+        nombre: nodo.nombre || '',
+        ruta: rutaActual.join(' › '),
+        tiene_imagen: nodo.tiene_imagen || false,
+        tiene_modelo_3d: nodo.tiene_modelo_3d || false,
+        nodo: nodo
+      });
+    } else {
+      resultados = resultados.concat(aplanarArbol(nodo.children, rutaActual));
+    }
+  }
+  return resultados;
+}
+
+function renderizarListaVin(){
+  const cont = $('#contenido-modo');
+  cont.innerHTML = '';
+  if(!arbolActual || !vinActivo){
+    cont.innerHTML = '<div class="vacio">Seleccioná un VIN para ver todas sus piezas en lista.</div>';
+    return;
+  }
+
+  const piezas = aplanarArbol(arbolActual);
+  if(piezas.length === 0){
+    cont.innerHTML = '<div class="vacio">Este VIN no tiene piezas (hojas) en el árbol.</div>';
+    return;
+  }
+
+  const table = document.createElement('table');
+  table.className = 'tabla-vin';
+  table.innerHTML = `
+    <thead>
+      <tr>
+        <th style="width:40%;">Rama</th>
+        <th style="width:20%;">Código</th>
+        <th style="width:40%;">Nombre</th>
+      </tr>
+    </thead>
+    <tbody></tbody>
+  `;
+  const tbody = table.querySelector('tbody');
+
+  piezas.forEach(p => {
+    const tr = document.createElement('tr');
+    tr.dataset.codigo = p.codigo;
+    let iconos = '';
+    if(p.tiene_imagen) iconos += '<span class="badge-mini img" title="Foto 2D"></span>';
+    if(p.tiene_modelo_3d) iconos += '<span class="badge-mini model" title="Modelo 3D"></span>';
+    tr.innerHTML = `
+      <td class="rama-cell" title="${p.ruta}">${p.ruta}</td>
+      <td class="codigo-cell">${p.codigo}</td>
+      <td class="nombre-cell">${iconos} ${p.nombre}</td>
+    `;
+    tr.onclick = () => {
+      cambiarModo('arbol');
+      setTimeout(() => {
+        irARama(vinActivo, p.codigo);
+      }, 50);
+    };
+    tbody.appendChild(tr);
+  });
+
+  cont.appendChild(table);
+
+  const q = $('#buscador').value.trim();
+  if(q.length >= 2){
+    filtrarTabla(q);
+  }
+}
+
+function filtrarTabla(q){
+  const rows = $$('.tabla-vin tbody tr');
+  const lower = q.toLowerCase();
+  rows.forEach(row => {
+    const texto = row.textContent.toLowerCase();
+    row.style.display = texto.includes(lower) ? '' : 'none';
+  });
+}
+
+let buscarTimeout = null;
+function dispararBusqueda(){
+  clearTimeout(buscarTimeout);
+  const input = $('#buscador');
+  const q = input.value.trim();
+  
+  const btnLimpiar = document.getElementById('btn-limpiar-busqueda');
+  if(q.length > 0) btnLimpiar.classList.add('visible');
+  else btnLimpiar.classList.remove('visible');
+
+  buscarTimeout = setTimeout(() => {
+    if(modoActual === 'lista' && q.length >= 2){
+      filtrarTabla(q);
+    } else if(modoActual === 'arbol' || q.length < 2){
+      buscar(q);
+    }
+  }, 250);
+}
+$('#buscador').addEventListener('input', dispararBusqueda);
+$('#filtro-imagen').addEventListener('change', dispararBusqueda);
+$('#filtro-3d').addEventListener('change', dispararBusqueda);
+document.getElementById('btn-limpiar-busqueda').addEventListener('click', limpiarBusqueda);
+
+async function buscar(q){
+  const cont = $('#contenido-modo');
+  if(q.trim().length < 2){
+    renderizarArbol();
+    return;
+  }
+  const solo_imagen = $('#filtro-imagen').checked ? '1' : '0';
+  const solo_3d = $('#filtro-3d').checked ? '1' : '0';
+  const resultados = await (await fetch(
+    `/api/buscar?q=${encodeURIComponent(q)}&solo_imagen=${solo_imagen}&solo_3d=${solo_3d}`
+  )).json();
+  cont.innerHTML = '';
+  if(resultados.length === 0){
+    cont.innerHTML = '<div class="vacio">Sin resultados.</div>';
+    return;
+  }
+  resultados.forEach(r => {
+    if(r.tipo === 'vin'){
+      const div = document.createElement('div');
+      div.className = 'search-item-vin';
+      div.innerHTML = `
+        <span class="vin-codigo">🚛 ${r.id}</span>
+        <span class="vin-tag">VIN</span>
+      `;
+      div.onclick = async () => {
+        const vinDiv = $(`.vin-item[data-vin="${CSS.escape(r.id)}"]`);
+        if(!vinDiv) return;
+        vinDiv.scrollIntoView({behavior: 'smooth', block: 'center'});
+        await seleccionarVin(r.id, vinDiv);
+      };
+      cont.appendChild(div);
+    } else {
+      const div = document.createElement('div');
+      div.className = 'search-item';
+      div.innerHTML = `
+        <div class="search-item-top">
+          <span>${r.tiene_imagen ? '<span class="badge-mini img" style="margin-right:4px"></span>' : ''}${r.tiene_modelo_3d ? '<span class="badge-mini model" style="margin-right:4px"></span>' : ''}${r.nombre || '(sin nombre)'}</span>
+          <span class="tree-codigo">${r.codigo}</span>
+        </div>
+        <div class="search-item-rama">${r.rama_ejemplo || ''}${r.num_vins > 1 ? ` · +${r.num_vins - 1} VIN más` : ''}</div>
+      `;
+      div.onclick = () => {
+        if(r.rama_ejemplo){
+          fetch(`/api/parte/${encodeURIComponent(r.codigo)}`).then(x => x.json()).then(p => {
+            if(p.apariciones && p.apariciones.length){
+              irARama(p.apariciones[0].vin, r.codigo);
+            } else {
+              mostrarDetalle(r.codigo);
+            }
+          });
+        } else {
+          mostrarDetalle(r.codigo);
+        }
+      };
+      cont.appendChild(div);
+    }
+  });
+}
+
+function encontrarRuta(nodos, codigoObjetivo, rutaActual = []){
+  for(const nodo of nodos){
+    const nuevaRuta = [...rutaActual, nodo];
+    if(nodo.codigo === codigoObjetivo) return nuevaRuta;
+    if(nodo.children && nodo.children.length){
+      const resultado = encontrarRuta(nodo.children, codigoObjetivo, nuevaRuta);
+      if(resultado) return resultado;
+    }
+  }
+  return null;
+}
+
+async function irARama(vin, codigo){
+  if(vin !== vinActivo){
+    const elVin = $(`.vin-item[data-vin="${CSS.escape(vin)}"]`);
+    await seleccionarVin(vin, elVin);
+  }
+  if(!arbolActual) return;
+
+  const ruta = encontrarRuta(arbolActual, codigo);
+  if(!ruta){
+    mostrarDetalle(codigo);
+    return;
+  }
+
+  ruta.forEach(nodo => {
+    if(!nodo.codigo) return;
+    const row = $(`.tree-row[data-codigo="${CSS.escape(nodo.codigo)}"]`);
+    if(!row) return;
+    const wrap = row.parentElement;
+    const children = wrap.querySelector(':scope > .tree-children');
+    if(children && children.children.length){
+      children.classList.add('abierto');
+      const caret = row.querySelector('.tree-caret');
+      if(caret) caret.textContent = '▾';
+    }
+  });
+
+  const filaFinal = $(`.tree-row[data-codigo="${CSS.escape(codigo)}"]`);
+  if(filaFinal){
+    filaFinal.scrollIntoView({behavior: 'smooth', block: 'center'});
+    $$('.tree-row.seleccionado').forEach(r => r.classList.remove('seleccionado'));
+    filaFinal.classList.add('seleccionado', 'resaltado');
+    setTimeout(() => filaFinal.classList.remove('resaltado'), 3000);
+    const nodoFinal = ruta[ruta.length-1];
+    nodoSeleccionado = nodoFinal;
+    rutaSeleccionada = ruta;
+    actualizarBreadcrumb(ruta);
+  }
+
+  mostrarDetalle(codigo);
+}
+
+function estadoPillClase(estado){
+  if(estado === 'Efectivo') return 'estado-efectivo';
+  if(estado === 'Inválido') return 'estado-invalido';
+  if(estado === 'Pendiente de desguace') return 'estado-pendiente';
+  return 'estado-desconocido';
+}
+
+let imagenActual = 0;
+
+function crearGaleria(imagenUrls, codigo) {
+  if (!imagenUrls || imagenUrls.length === 0) return '';
+
+  let html = `
+    <div class="galeria-container">
+      <div class="galeria-principal" id="galeria-principal-container">
+        <img id="galeria-principal-img" src="${imagenUrls[0]}" alt="${codigo}" loading="lazy">
+      </div>
+      <div class="galeria-nav">
+        <div class="galeria-flechas">
+          <button id="galeria-prev" title="Anterior">◀</button>
+          <button id="galeria-next" title="Siguiente">▶</button>
+        </div>
+        <div class="galeria-miniaturas" style="display:flex; gap:6px; flex:1; overflow-x:auto; padding:2px 0;">
+  `;
+
+  imagenUrls.forEach((url, index) => {
+    html += `
+      <div class="miniatura ${index === 0 ? 'activa' : ''}" data-index="${index}">
+        <img src="${url}" alt="Vista ${index+1}" loading="lazy">
+      </div>
+    `;
+  });
+
+  html += `
+        </div>
+        <div class="galeria-contador">${imagenUrls.length} imágenes</div>
+      </div>
+    </div>
+  `;
+
+  return html;
+}
+
+const lightboxModal = document.getElementById('lightbox-modal');
+const lightboxImg = document.getElementById('lightbox-img');
+const lightboxClose = document.getElementById('lightbox-close');
+const lightboxPrev = document.getElementById('lightbox-prev');
+const lightboxNext = document.getElementById('lightbox-next');
+let lightboxUrls = [];
+let lightboxIndex = 0;
+
+function openLightbox(index) {
+  if (!lightboxUrls || lightboxUrls.length === 0) return;
+  lightboxIndex = index;
+  lightboxImg.src = lightboxUrls[lightboxIndex];
+  lightboxModal.classList.add('activo');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeLightbox() {
+  lightboxModal.classList.remove('activo');
+  document.body.style.overflow = '';
+}
+
+function changeLightboxImage(delta) {
+  if (!lightboxUrls.length) return;
+  lightboxIndex = (lightboxIndex + delta + lightboxUrls.length) % lightboxUrls.length;
+  lightboxImg.src = lightboxUrls[lightboxIndex];
+}
+
+lightboxClose.addEventListener('click', closeLightbox);
+lightboxModal.addEventListener('click', (e) => {
+  if (e.target === lightboxModal) closeLightbox();
+});
+lightboxPrev.addEventListener('click', () => changeLightboxImage(-1));
+lightboxNext.addEventListener('click', () => changeLightboxImage(1));
+document.addEventListener('keydown', (e) => {
+  if (!lightboxModal.classList.contains('activo')) return;
+  if (e.key === 'ArrowLeft') changeLightboxImage(-1);
+  else if (e.key === 'ArrowRight') changeLightboxImage(1);
+  else if (e.key === 'Escape') closeLightbox();
+});
+
+function initGaleria(imagenUrls) {
+  if (!imagenUrls || imagenUrls.length === 0) return;
+
+  lightboxUrls = imagenUrls;
+
+  const principal = document.getElementById('galeria-principal-img');
+  const container = document.getElementById('galeria-principal-container');
+  if (!principal) return;
+
+  container.onclick = () => {
+    const currentSrc = principal.src;
+    const index = imagenUrls.indexOf(currentSrc);
+    openLightbox(index !== -1 ? index : 0);
+  };
+
+  const miniaturas = document.querySelectorAll('.galeria-miniaturas .miniatura');
+  const prevBtn = document.getElementById('galeria-prev');
+  const nextBtn = document.getElementById('galeria-next');
+  let currentIndex = 0;
+
+  function actualizarImagen(index) {
+    if (index < 0) index = imagenUrls.length - 1;
+    if (index >= imagenUrls.length) index = 0;
+    currentIndex = index;
+    principal.src = imagenUrls[currentIndex];
+
+    miniaturas.forEach((el, i) => {
+      el.classList.toggle('activa', i === currentIndex);
+    });
+  }
+
+  miniaturas.forEach((el) => {
+    el.addEventListener('click', () => {
+      const idx = parseInt(el.dataset.index);
+      actualizarImagen(idx);
+    });
+  });
+
+  if (prevBtn) prevBtn.addEventListener('click', () => actualizarImagen(currentIndex - 1));
+  if (nextBtn) nextBtn.addEventListener('click', () => actualizarImagen(currentIndex + 1));
+
+  document.addEventListener('keydown', (e) => {
+    if (lightboxModal.classList.contains('activo')) return;
+    if (e.key === 'ArrowLeft') actualizarImagen(currentIndex - 1);
+    else if (e.key === 'ArrowRight') actualizarImagen(currentIndex + 1);
+  });
+}
+
+async function mostrarDetalle(codigo){
+  const resp = await fetch(`/api/parte/${encodeURIComponent(codigo)}`);
+  if(!resp.ok){
+    $('#panel-detalle').innerHTML = '<div class="vacio">No hay ficha para este código (puede ser una categoría, no una pieza).</div>';
+    return;
+  }
+  const p = await resp.json();
+
+  let galeriaHtml = '';
+  if (p.imagen_urls && p.imagen_urls.length > 0) {
+    galeriaHtml = crearGaleria(p.imagen_urls, p.codigo);
+  }
+
+  let modeloHtml = '';
+  if(p.modelo_3d_url){
+    modeloHtml = `<div class="modelo3d-aviso">
+      Modelo 3D disponible (formato .iv3d propietario, visor todavía pendiente).
+      <a href="${p.modelo_3d_url}">Descargar archivo .iv3d</a>
+    </div>`;
+  }
+
+  const estadosHtml = (p.estados.length ? p.estados : ['—']).map(e =>
+    `<span class="estado-pill ${estadoPillClase(e)}">${e}</span>`
+  ).join(' ');
+
+  const comunesHtml = p.piezas_comunes_es.map(c => `<span class="comun-tag">${c}</span>`).join('');
+
+  let aparicionesHtml = '';
+  if(p.apariciones && p.apariciones.length){
+    const items = p.apariciones.map(a => `
+      <div class="aparicion-item" data-vin="${a.vin}" data-codigo="${p.codigo}">
+        <div class="aparicion-vin">${a.vin}</div>
+        <div class="aparicion-rama">${a.rama || '(raíz)'}</div>
+      </div>
+    `).join('');
+    const masAviso = p.apariciones_truncadas
+      ? `<div class="aparicion-mas">...y más VINs no listados (pieza muy común)</div>` : '';
+    aparicionesHtml = `<div class="apariciones-wrap">
+      <div class="apariciones-titulo">Apariciones (clic para ir a esa rama)</div>
+      ${items}
+      ${masAviso}
+    </div>`;
+  }
+
+  $('#panel-detalle').innerHTML = `
+    <div class="placa">
+      <div class="remache-tr"></div><div class="remache-bl"></div>
+      <div class="placa-codigo">${p.codigo}</div>
+      <div class="placa-nombre">${p.nombres[0] || '(sin nombre)'}</div>
+      <div class="placa-linea"></div>
+      <div class="campos">
+        <div>
+          <div class="campo-label">Ediciones vistas</div>
+          <div>${p.ediciones.join(', ') || '—'}</div>
+        </div>
+        <div>
+          <div class="campo-label">VINs donde aparece</div>
+          <div>${p.num_vins}</div>
+        </div>
+        <div>
+          <div class="campo-label">Estado</div>
+          <div>${estadosHtml}</div>
+        </div>
+        <div>
+          <div class="campo-label">Clasificación</div>
+          <div>${comunesHtml || '—'}</div>
+        </div>
+      </div>
+      ${galeriaHtml}
+      ${modeloHtml}
+      ${aparicionesHtml}
+    </div>
+  `;
+
+  if (p.imagen_urls && p.imagen_urls.length > 0) {
+    setTimeout(() => initGaleria(p.imagen_urls), 50);
+  }
+
+  $$('.aparicion-item', $('#panel-detalle')).forEach(el => {
+    el.onclick = () => irARama(el.dataset.vin, el.dataset.codigo);
+  });
+}
+
+$$('.modo-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    cambiarModo(btn.dataset.modo);
+  });
+});
+
+// Inicializar Historial de VINs al cargar la página
+document.addEventListener('DOMContentLoaded', () => {
+    renderizarVinsRecientes();
+});
+
+cargarVins();
+
+// --- BOTONES DE SCROLL (Rueda del ratón y Botones laterales) ---
+const btnTop = document.getElementById('scroll-top');
+const btnBottom = document.getElementById('scroll-bottom');
+const contenedorArbol = document.getElementById('contenido-modo');
+
+btnTop.addEventListener('click', () => {
+    if(contenedorArbol) contenedorArbol.scrollTop = 0;
+});
+
+btnBottom.addEventListener('click', () => {
+    if(contenedorArbol) contenedorArbol.scrollTop = contenedorArbol.scrollHeight;
+});
+
+// --- NUEVO: SOPORTE PARA TECLA ESPACIADORA Y FLECHAS DIRECCIONALES ---
+document.addEventListener('keydown', (e) => {
+    // Si el usuario está escribiendo en el buscador o en algún input, no hacemos nada
+    if (e.target.tagName === 'INPUT') return;
+
+    // Obtener todas las filas visibles del árbol
+    const filasVisibles = Array.from(document.querySelectorAll('#contenido-modo .tree-row'))
+        .filter(row => row.offsetParent !== null);
+    if (filasVisibles.length === 0) return;
+
+    // Encontrar qué fila está seleccionada actualmente
+    let indiceActual = filasVisibles.findIndex(row => row.classList.contains('seleccionado'));
+    if (indiceActual === -1) indiceActual = 0;
+
+    if (e.key === 'ArrowDown') {
+        e.preventDefault();
+        let nuevoIndice = Math.min(indiceActual + 1, filasVisibles.length - 1);
+        filasVisibles[nuevoIndice].click();
+    } else if (e.key === 'ArrowUp') {
+        e.preventDefault();
+        let nuevoIndice = Math.max(indiceActual - 1, 0);
+        filasVisibles[nuevoIndice].click();
+    } else if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        const fila = filasVisibles[indiceActual];
+        if (fila) {
+            const caret = fila.querySelector('.tree-caret');
+            const children = fila.parentElement.querySelector(':scope > .tree-children');
+            if (children && children.children.length) {
+                children.classList.add('abierto');
+                if(caret) caret.textContent = '▾';
+            }
+        }
+    } else if (e.key === 'ArrowLeft') {
+        e.preventDefault();
+        const fila = filasVisibles[indiceActual];
+        if (fila) {
+            const caret = fila.querySelector('.tree-caret');
+            const children = fila.parentElement.querySelector(':scope > .tree-children');
+            if (children && children.classList.contains('abierto')) {
+                children.classList.remove('abierto');
+                if(caret) caret.textContent = '▸';
+            }
+        }
+    } else if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault();
+        if (e.shiftKey) {
+            contenedorArbol.scrollBy({ top: -300, behavior: 'smooth' });
+        } else {
+            contenedorArbol.scrollBy({ top: 300, behavior: 'smooth' });
+        }
+    }
+});
+</script>
+{% endblock %}

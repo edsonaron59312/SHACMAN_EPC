@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Acceso al Sistema - SHACMAN EPC</title>
+    <style>
+        body{ background: #17181a; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; font-family: "Segoe UI", sans-serif; color: #e7e4de;}
+        .login-box{ background: #1f2123; padding: 40px; border-radius: 8px; border: 1px solid #34373a; width: 350px; text-align: center; box-shadow: 0 4px 20px rgba(0,0,0,0.5);}
+        .login-box h2{ color: #e8a33d; margin-bottom: 25px; letter-spacing: 0.1em; text-transform: uppercase;}
+        .login-box input{ width: 100%; padding: 12px; margin-bottom: 15px; background: #24262a; border: 1px solid #34373a; border-radius: 4px; color: #e7e4de; outline: none;}
+        .login-box input:focus{ border-color: #e8a33d; }
+        .login-box button{ width: 100%; padding: 12px; background: #e8a33d; color: #17181a; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; transition: 0.2s; font-size: 14px;}
+        .login-box button:hover{ background: #d4922e;}
+        .error-msg{ color: #c9564a; font-size: 13px; margin-bottom: 15px; display:block;}
+    </style>
+</head>
+<body>
+    <div class="login-box">
+        <h2>🔐 Acceso EPC</h2>
+        <form method="POST">
+            <input type="text" name="username" placeholder="Usuario" required>
+            <input type="password" name="password" placeholder="Contraseña" required>
+            {% if error %}
+                <span class="error-msg">{{ error }}</span>
+            {% endif %}
+            <button type="submit">Entrar al Sistema</button>
+        </form>
+    </div>
+</body>
+</html>

@@ -1,0 +1,167 @@
+{% extends "base.html" %}
+
+{% block head %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+    .dashboard-container{ padding: 20px; display:flex; flex-direction:column; gap:20px; overflow-y:auto; height:100%;}
+    
+    .kpi-grid{ display:grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap:15px;}
+    .kpi-card{ background: #1f2123; padding: 15px; border-radius: 6px; border: 1px solid #34373a; text-align:center;}
+    .kpi-card h3{ font-size: 11px; color: #8b8d90; text-transform:uppercase; margin-bottom: 6px;}
+    .kpi-card .value{ font-size: 26px; font-weight:bold; color: #e8a33d; font-family: ui-monospace, monospace;}
+    
+    /* Grid de Gráficos: 2 columnas */
+    .charts-grid{ display:grid; grid-template-columns: 1fr 1fr; gap:20px; align-items: start;}
+    @media (max-width: 1000px){ .charts-grid{ grid-template-columns: 1fr; } }
+    
+    .chart-box{ background: #1f2123; padding: 20px; border-radius: 6px; border: 1px solid #34373a;}
+    .chart-box h3{ color: #e7e4de; font-size: 14px; margin-bottom: 15px;}
+    
+    /* Ajustar tamaño de los canvas */
+    .chart-wrapper { position: relative; height: 250px; width: 100%; display: flex; justify-content: center;}
+    .chart-wrapper.horizontal { height: 300px; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="dashboard-container">
+    <!-- KPI Cards -->
+    <div class="kpi-grid">
+        <div class="kpi-card"><h3>Total VINs</h3><div class="value" id="kpi-vins">0</div></div>
+        <div class="kpi-card"><h3>Piezas Únicas</h3><div class="value" id="kpi-piezas">0</div></div>
+        <div class="kpi-card"><h3>Con Imágenes 2D</h3><div class="value" id="kpi-img">0</div></div>
+        <div class="kpi-card"><h3>Modelos 3D</h3><div class="value" id="kpi-3d">0</div></div>
+        <div class="kpi-card"><h3>Diagramas SVG</h3><div class="value" id="kpi-svg">0</div></div>
+    </div>
+
+    <!-- Fila 1 de Gráficos -->
+    <div class="charts-grid">
+        <div class="chart-box">
+            <h3>Top 10 VINs con más piezas</h3>
+            <div class="chart-wrapper">
+                <canvas id="chartVinPiezas"></canvas>
+            </div>
+        </div>
+        <div class="chart-box">
+            <!-- La torta se convierte en un anillo fino -->
+            <h3>Estado de las Piezas</h3>
+            <div class="chart-wrapper">
+                <canvas id="chartEstado"></canvas>
+            </div>
+        </div>
+    </div>
+
+    <!-- Fila 2 de Gráficos (Nuevos Datos) -->
+    <div class="charts-grid">
+        <div class="chart-box">
+            <h3>Top 10 Piezas con más Fotos</h3>
+            <div class="chart-wrapper horizontal">
+                <canvas id="chartPiezasImg"></canvas>
+            </div>
+        </div>
+        <div class="chart-box">
+            <h3>Clasificación de Piezas</h3>
+            <div class="chart-wrapper horizontal">
+                <canvas id="chartClasificacion"></canvas>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    async function cargarDashboard() {
+        const resp = await fetch('/api/dashboard/stats');
+        const data = await resp.json();
+
+        // KPI Cards
+        document.getElementById('kpi-vins').textContent = data.total_vins;
+        document.getElementById('kpi-piezas').textContent = data.total_piezas;
+        document.getElementById('kpi-img').textContent = data.total_img;
+        document.getElementById('kpi-3d').textContent = data.total_3d;
+        document.getElementById('kpi-svg').textContent = data.total_svg;
+
+        // Gráfico Top 10 VINs
+        new Chart(document.getElementById('chartVinPiezas'), {
+            type: 'bar',
+            data: {
+                labels: data.top_vins.map(v => v.vin),
+                datasets: [{
+                    label: 'Cantidad de piezas',
+                    data: data.top_vins.map(v => v.count),
+                    backgroundColor: '#e8a33d',
+                    borderRadius: 4
+                }]
+            },
+            options: { 
+                plugins: { legend: { display: false } }, 
+                scales: { y: { beginAtZero: true, ticks: { color: '#8b8d90' } }, x: { ticks: { color: '#8b8d90' } } } 
+            }
+        });
+
+        // Gráfico de Estado (Anillo Delgado)
+        new Chart(document.getElementById('chartEstado'), {
+            type: 'doughnut',
+            data: {
+                labels: data.estados.map(e => e.estado),
+                datasets: [{
+                    data: data.estados.map(e => e.count),
+                    backgroundColor: ['#5b9c6d', '#c9564a', '#cf9a3e', '#8b8d90'],
+                    borderColor: '#1f2123',
+                    borderWidth: 3
+                }]
+            },
+            options: { 
+                cutout: '70%', // Hace que la torta sea un anillo fino y elegante
+                plugins: { 
+                    legend: { position: 'bottom', labels: { color: '#e7e4de', boxWidth: 15 } } 
+                } 
+            }
+        });
+
+        // NUEVO: Gráfico Top 10 Piezas con más Fotos (Barras horizontales)
+        new Chart(document.getElementById('chartPiezasImg'), {
+            type: 'bar',
+            data: {
+                labels: data.top_piezas_img.map(p => p.nombre.length > 20 ? p.nombre.substring(0, 20) + '...' : p.nombre),
+                datasets: [{
+                    label: 'Cantidad de fotos',
+                    data: data.top_piezas_img.map(p => p.count),
+                    backgroundColor: '#e8a33d',
+                    borderRadius: 4
+                }]
+            },
+            options: { 
+                indexAxis: 'y', // Horizontal
+                plugins: { legend: { display: false } }, 
+                scales: { 
+                    y: { ticks: { color: '#8b8d90', font: { size: 10 } } }, 
+                    x: { beginAtZero: true, ticks: { color: '#8b8d90' } } 
+                } 
+            }
+        });
+
+        // NUEVO: Gráfico de Clasificaciones (Barras horizontales)
+        new Chart(document.getElementById('chartClasificacion'), {
+            type: 'bar',
+            data: {
+                labels: data.clasificaciones.map(c => c.nombre),
+                datasets: [{
+                    label: 'Cantidad de piezas',
+                    data: data.clasificaciones.map(c => c.count),
+                    backgroundColor: ['#e8a33d', '#5b9c6d', '#cf9a3e', '#c9564a', '#8b8d90'],
+                    borderRadius: 4
+                }]
+            },
+            options: { 
+                indexAxis: 'y', // Horizontal
+                plugins: { legend: { display: false } }, 
+                scales: { 
+                    y: { ticks: { color: '#8b8d90' } }, 
+                    x: { beginAtZero: true, ticks: { color: '#8b8d90' } } 
+                } 
+            }
+        });
+    }
+    cargarDashboard();
+</script>
+{% endblock %}

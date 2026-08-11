@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SHACMAN EPC · Enterprise</title>
+    <style>
+        /* Estilos comunes a todo el sistema */
+        :root{
+            --bg: #17181a; --panel: #1f2123; --panel-2: #24262a;
+            --border: #34373a; --text: #e7e4de; --muted: #8b8d90;
+            --amber: #e8a33d; --amber-dim: #6b5326;
+            --green: #5b9c6d; --red: #c9564a; --orange: #cf9a3e;
+            --mono: ui-monospace, "Consolas", monospace;
+            --sans: "Segoe UI", system-ui, sans-serif;
+        }
+        *{ box-sizing: border-box; margin:0; padding:0;}
+        body{
+            background: var(--bg); color: var(--text);
+            font-family: var(--sans); display:flex; flex-direction:column; min-height:100vh;
+        }
+        .header-empresa{
+            background: var(--panel);
+            border-bottom: 1px solid var(--border);
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        .header-empresa h1{
+            font-size: 15px; color: var(--amber); font-weight:600;
+            letter-spacing: 0.14em; text-transform: uppercase;
+        }
+        .nav-links a{
+            color: var(--muted); text-decoration: none; font-size: 13px;
+            margin-left: 20px; font-weight:500; transition: 0.2s;
+        }
+        .nav-links a:hover{ color: var(--amber); }
+        .nav-links a.active{ color: var(--amber); border-bottom: 2px solid var(--amber); padding-bottom: 3px;}
+        .layout{ flex:1; display:flex; min-height:0; width:100%; }
+        
+        /* Contenedor para las vistas individuales */
+        /* --- AQUÍ ESTABA EL ERROR Y AQUÍ ESTÁ LA CORRECCIÓN --- */
+        .page-content { 
+            width: 100%; 
+            height: 100%; 
+            display: flex; 
+            flex-direction: column; 
+        }
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body>
+    <header class="header-empresa">
+        <h1>SHACMAN · EPC <span style="font-size: 11px; color:var(--muted);">Enterprise</span></h1>
+        <div class="nav-links">
+            <a href="/">📦 Catálogo</a>
+            <a href="/dashboard" class="{% if request.path == '/dashboard' %}active{% endif %}">📊 Dashboard</a>
+            <a href="/logout" style="color: var(--red);">🚪 Salir</a>
+        </div>
+    </header>
+    <div class="layout">
+        <div class="page-content">
+            {% block content %}{% endblock %}
+        </div>
+    </div>
+</body>
+</html>
